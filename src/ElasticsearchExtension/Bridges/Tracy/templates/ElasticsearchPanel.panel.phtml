@@ -46,19 +46,45 @@ JSON;
         font-weight: bold;
         font-size: 12px;
     }
-    #tracy-debug .playground-grid {
-        display: grid;
-        gap: 16px;
-        align-items: start;
-    }
-    #tracy-debug .playground-sidebar,
-    #tracy-debug .playground-results {
-        display: grid;
-        gap: 16px;
-    }
-    #tracy-debug .playground-form {
-        display: grid;
+    /* Playground: header (help + index) stays put, the rest scrolls on its own */
+    #tracy-debug .playground-form,
+    #tracy-debug .playground-header,
+    #tracy-debug .playground-scroll {
+        display: flex;
+        flex-direction: column;
         gap: 12px;
+        min-width: 0;
+    }
+    #tracy-debug .playground-scroll > * {
+        min-width: 0;
+    }
+    /* Floating / peek panel has a limited height -> stretch flex chain down to .playground-scroll */
+    #tracy-debug .tracy-panel:is(.tracy-mode-peek, .tracy-mode-float) .tracy-inner:has(.es-playground-pane.tracy-active) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        min-height: 0;
+    }
+    #tracy-debug .tracy-panel:is(.tracy-mode-peek, .tracy-mode-float) .tracy-inner:has(.es-playground-pane.tracy-active) :is(
+        .tracy-inner-container,
+        .tracy-tabs,
+        .es-tab-panes,
+        .es-playground-pane,
+        .playground-form
+    ) {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+    #tracy-debug .tracy-panel:is(.tracy-mode-peek, .tracy-mode-float) .tracy-inner:has(.es-playground-pane.tracy-active) .tracy-tab-bar {
+        flex: 0 0 auto;
+    }
+    #tracy-debug .tracy-panel:is(.tracy-mode-peek, .tracy-mode-float) .playground-scroll {
+        flex: 1 1 auto;
+        min-height: 150px;
+        overflow: auto;
+        padding-right: 4px;
     }
     #tracy-debug .playground-form label {
         display: block;
@@ -67,7 +93,9 @@ JSON;
     }
     #tracy-debug .playground-form select,
     #tracy-debug .playground-form textarea {
+        display: block;
         width: 100%;
+        max-width: 100%;
         box-sizing: border-box;
     }
     #tracy-debug .playground-editor {
@@ -120,6 +148,8 @@ JSON;
         border: 1px solid #d8d8d8;
         overflow: auto;
         max-width: 100%;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
         font: 12px/1.5 Consolas, Monaco, monospace;
     }
     #tracy-debug .playground-error {
@@ -170,8 +200,7 @@ JSON;
     ?>
 </h1>
 
-<section class="tracy-section">
-<div class="tracy-section-panel">
+<div class="tracy-inner">
     <div class="tracy-inner-container">
 
         <div class="tracy-tabs">
@@ -183,7 +212,7 @@ JSON;
                 <li class="tracy-tab-label"><span>Playground</span></li>
             </ul>
 
-            <div>
+            <div class="es-tab-panes">
                 <div class="tracy-tab-panel tracy-pane tracy-active">
                     <table class="tracy-sortable" id="nette-ElasticsearchConnectionPanel-queries">
                         <tr><th>Time&nbsp;ms</th><th>Elasticsearch Query</th><th>Result</th><th>Shards</th><th>Kibana</th><th>Playground</th></tr>
@@ -426,9 +455,12 @@ JSON;
                     </div>
                 </div>
 
-                <div class="tracy-tab-panel tracy-pane">
-                    <div class="playground-grid">
-                        <div class="playground-sidebar">
+                <div class="tracy-tab-panel tracy-pane es-playground-pane">
+                    <form id="elasticsearch-playground-form" class="playground-form">
+                        <input type="hidden" name="_token" value="<?= Helpers::escapeHtml($collector->getPlaygroundToken()) ?>">
+                        <input type="hidden" name="operation" value="search">
+
+                        <div class="playground-header">
                             <div class="help">
                                 <p>Read-only Elasticsearch playground available only in debug mode. Allowed body keys: <code>query</code>, <code>aggs</code>, <code>sort</code>, <code>from</code>, <code>size</code>, <code>_source</code>, <code>collapse</code>, <code>search_after</code>, <code>track_total_hits</code>, <code>min_score</code>, <code>post_filter</code>.</p>
                                 <?php if ($playgroundIndices === []): ?>
@@ -436,46 +468,41 @@ JSON;
                                 <?php endif; ?>
                             </div>
 
-                            <form id="elasticsearch-playground-form" class="playground-form">
-                                <input type="hidden" name="_token" value="<?= Helpers::escapeHtml($collector->getPlaygroundToken()) ?>">
-                                <input type="hidden" name="operation" value="search">
-
-                                <div>
-                                    <label for="elasticsearch-playground-index">Index</label>
-                                    <select id="elasticsearch-playground-index" name="index" <?= $playgroundIndices === [] ? 'disabled' : '' ?>>
-                                        <?php foreach ($playgroundIndices as $index): ?>
-                                            <option value="<?= Helpers::escapeHtml($index) ?>"><?= Helpers::escapeHtml($index) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label for="elasticsearch-playground-query">JSON query body</label>
-                                    <div class="playground-editor">
-                                        <div class="playground-editor-toolbar">
-                                            <div class="playground-editor-actions">
-                                                <button class="playground-button" type="button" data-json-editor-action="format">Format JSON</button>
-                                                <button class="playground-button" type="button" data-json-editor-action="minify">Minify</button>
-                                                <button class="playground-button" type="button" data-json-editor-action="validate">Validate</button>
-                                            </div>
-                                            <div id="elasticsearch-playground-query-status" class="playground-editor-status">Ready</div>
-                                        </div>
-                                        <textarea id="elasticsearch-playground-query" name="query" rows="18" spellcheck="false"><?= Helpers::escapeHtml($playgroundDefaultQuery) ?></textarea>
-                                    </div>
-                                    <p class="playground-editor-help">Use <code>Tab</code> / <code>Shift+Tab</code> for indentation and <code>Ctrl+Shift+F</code> or <code>Cmd+Shift+F</code> to format.</p>
-                                </div>
-
-                                <div class="playground-actions">
-                                    <button class="playground-button" type="button" data-playground-action="generate">Generate PHP</button>
-                                    <button class="playground-button" type="button" data-playground-action="execute">Execute query</button>
-                                    <button class="playground-button" type="button" data-playground-action="reset">Reset</button>
-                                </div>
-                            </form>
-
-                            <div id="elasticsearch-playground-error" class="playground-error"></div>
+                            <div>
+                                <label for="elasticsearch-playground-index">Index</label>
+                                <select id="elasticsearch-playground-index" name="index" <?= $playgroundIndices === [] ? 'disabled' : '' ?>>
+                                    <?php foreach ($playgroundIndices as $index): ?>
+                                        <option value="<?= Helpers::escapeHtml($index) ?>"><?= Helpers::escapeHtml($index) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
                         </div>
 
-                        <div class="playground-results">
+                        <div class="playground-scroll">
+                            <div>
+                                <label for="elasticsearch-playground-query">JSON query body</label>
+                                <div class="playground-editor">
+                                    <div class="playground-editor-toolbar">
+                                        <div class="playground-editor-actions">
+                                            <button class="playground-button" type="button" data-json-editor-action="format">Format JSON</button>
+                                            <button class="playground-button" type="button" data-json-editor-action="minify">Minify</button>
+                                            <button class="playground-button" type="button" data-json-editor-action="validate">Validate</button>
+                                        </div>
+                                        <div id="elasticsearch-playground-query-status" class="playground-editor-status">Ready</div>
+                                    </div>
+                                    <textarea id="elasticsearch-playground-query" name="query" rows="18" spellcheck="false"><?= Helpers::escapeHtml($playgroundDefaultQuery) ?></textarea>
+                                </div>
+                                <p class="playground-editor-help">Use <code>Tab</code> / <code>Shift+Tab</code> for indentation and <code>Ctrl+Shift+F</code> or <code>Cmd+Shift+F</code> to format.</p>
+                            </div>
+
+                            <div class="playground-actions">
+                                <button class="playground-button" type="button" data-playground-action="generate">Generate PHP</button>
+                                <button class="playground-button" type="button" data-playground-action="execute">Execute query</button>
+                                <button class="playground-button" type="button" data-playground-action="reset">Reset</button>
+                            </div>
+
+                            <div id="elasticsearch-playground-error" class="playground-error"></div>
+
                             <div class="playground-output">
                                 <h2>PHP output</h2>
                                 <pre id="elasticsearch-playground-php">// Generated PHP code will appear here.</pre>
@@ -486,29 +513,29 @@ JSON;
                                 <pre id="elasticsearch-playground-result">// Elasticsearch response will appear here after execution.</pre>
                             </div>
                         </div>
-                    </div>
+                    </form>
                 </div>
 
             </div>
 
         </div>
+    </div>
 </div>
-</div>
-</section>
 
 <script>
 (function () {
-    var form = document.getElementById('elasticsearch-playground-form');
+    var panel = window.Tracy?.currentPanel ?? document;
+    var form = panel.querySelector('#elasticsearch-playground-form');
     if (!form) {
         return;
     }
 
-    var phpOutput = document.getElementById('elasticsearch-playground-php');
-    var resultOutput = document.getElementById('elasticsearch-playground-result');
-    var errorBox = document.getElementById('elasticsearch-playground-error');
-    var queryInput = document.getElementById('elasticsearch-playground-query');
-    var queryStatus = document.getElementById('elasticsearch-playground-query-status');
-    var indexInput = document.getElementById('elasticsearch-playground-index');
+    var phpOutput = panel.querySelector('#elasticsearch-playground-php');
+    var resultOutput = panel.querySelector('#elasticsearch-playground-result');
+    var errorBox = panel.querySelector('#elasticsearch-playground-error');
+    var queryInput = panel.querySelector('#elasticsearch-playground-query');
+    var queryStatus = panel.querySelector('#elasticsearch-playground-query-status');
+    var indexInput = panel.querySelector('#elasticsearch-playground-index');
     var operationInput = form.querySelector('input[name="operation"]');
     var defaultQuery = <?= json_encode($playgroundDefaultQuery, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) ?>;
     var defaultIndex = indexInput ? indexInput.value : '';
@@ -773,7 +800,7 @@ JSON;
         }
     });
 
-    document.querySelectorAll('button[data-playground-load]').forEach(function (button) {
+    panel.querySelectorAll('button[data-playground-load]').forEach(function (button) {
         button.addEventListener('click', function () {
             loadQueryIntoPlayground(button);
         });
